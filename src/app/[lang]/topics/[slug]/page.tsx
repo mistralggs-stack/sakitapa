@@ -26,7 +26,7 @@ export default async function TopicPage({ params }: PageProps<"/[lang]/topics/[s
   const list = articlesForTopic(locale, topic.slug);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <nav className="text-sm text-slate-500">
         <Link href={`/${locale}/topics`} className="hover:underline">{d.topics.breadcrumb}</Link> / {d.groups[topic.group] ?? topic.group}
       </nav>

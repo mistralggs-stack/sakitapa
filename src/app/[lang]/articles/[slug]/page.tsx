@@ -32,7 +32,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
   const topic = getTopic(article.topic);
 
   return (
-    <article className="mx-auto max-w-3xl space-y-8">
+    <article className="mx-auto max-w-3xl space-y-8 px-4 py-8">
       <header className="space-y-3">
         {topic && (
           <Link href={`/${locale}/topics/${topic.slug}`} className="text-sm font-semibold uppercase tracking-wide text-teal-700 hover:underline">
