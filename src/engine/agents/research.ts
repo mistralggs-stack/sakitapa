@@ -28,6 +28,8 @@ export async function medlinePlus(term: string, max = 2): Promise<Omit<ResearchS
   return out;
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function pubmed(term: string, max = 2): Promise<Omit<ResearchSource, "id">[]> {
   const base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
   // Utamakan topik di JUDUL (lebih relevan), baru jatuh ke pencarian bebas bila kosong.
@@ -38,9 +40,13 @@ export async function pubmed(term: string, max = 2): Promise<Omit<ResearchSource
     if (!s.ok) throw new Error(`PubMed esearch ${s.status}`);
     ids = JSON.parse(s.text)?.esearchresult?.idlist ?? [];
     if (ids.length) break;
+    await pause(400);
   }
   if (!ids.length) return [];
+  // NCBI tanpa API key: maks 3 permintaan/detik. Beri jeda agar tidak kena 429.
+  await pause(400);
   const sum = await httpGet(`${base}/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(",")}&tool=sakitapa`);
+  await pause(400);
   const abs = await httpGet(`${base}/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${ids.join(",")}&tool=sakitapa`);
   const result = sum.ok ? JSON.parse(sum.text)?.result ?? {} : {};
   const abstracts = new Map<string, string>();
