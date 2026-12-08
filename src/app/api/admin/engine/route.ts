@@ -1,0 +1,56 @@
+import { isAdminAuthorized } from "@/lib/auth";
+import { query } from "@/lib/db";
+import { enqueue, queueCounts } from "@/engine/queue";
+import { aiSpend } from "@/engine/costs";
+import { getSettings, setSetting, type SettingKey, type Settings } from "@/engine/settings";
+import { planToday } from "@/engine/worker";
+import { workAndChain } from "@/lib/engine-http/cron";
+import { after } from "next/server";
+
+/**
+ * API operasional untuk founder (Basic Auth admin yang sama). Semua aksi tercatat di audit log.
+ *   GET                              -> status ringkas
+ *   POST {action:"settings", values} -> ubah pengaturan
+ *   POST {action:"plan"}             -> rencana hari ini + jalankan worker
+ *   POST {action:"select", limit}    -> CEO memilih N topik teratas ke pipeline
+ *   POST {action:"tick"}             -> jalankan worker (latar)
+ */
+export const maxDuration = 300;
+
+const deny = () => Response.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Sakitapa Admin"' } });
+
+async function status() {
+  const [articles] = await query<Record<string, unknown>>(`select count(*) filter (where status='in_review') as in_review, count(*) filter (where status='needs_changes') as needs_changes,
+    count(*) filter (where status='published') as published, count(*) as total from articles`);
+  return { queue: await queueCounts(), aiSpendUsd: await aiSpend(), articles, settings: await getSettings() };
+}
+
+export async function GET(req: Request) {
+  if (!isAdminAuthorized(req.headers.get("authorization"))) return deny();
+  return Response.json(await status());
+}
+
+export async function POST(req: Request) {
+  if (!isAdminAuthorized(req.headers.get("authorization"))) return deny();
+  const body = (await req.json().catch(() => ({}))) as { action?: string; values?: Partial<Settings>; limit?: number };
+  const actor = "founder-api";
+  switch (body.action) {
+    case "settings":
+      for (const [k, v] of Object.entries(body.values ?? {})) await setSetting(k as SettingKey, v as never, actor);
+      break;
+    case "plan":
+      await planToday(actor);
+      break;
+    case "select": {
+      const limit = Math.min(50, Math.max(1, Number(body.limit) || 1));
+      await enqueue("ceo.select", { limit }, { dedupeKey: `ceo.select:manual:${Date.now()}`, priority: 84, actor });
+      break;
+    }
+    case "tick":
+      break;
+    default:
+      return Response.json({ error: "unknown action" }, { status: 400 });
+  }
+  if (body.action !== "settings") after(() => workAndChain(req, 0).then(() => undefined).catch((e) => console.error("[engine] worker", e)));
+  return Response.json(await status());
+}

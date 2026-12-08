@@ -18,7 +18,11 @@ export async function workAndChain(req: Request, depth: number): Promise<WorkerR
   if (result.moreRunnable && depth < MAX_CHAIN && !(await getSetting("engine.paused"))) {
     const url = new URL("/api/cron/tick", req.url);
     await fetch(url, {
-      headers: { authorization: `Bearer ${process.env.CRON_SECRET}`, "x-chain-depth": String(depth + 1) },
+      headers: {
+        authorization: `Bearer ${process.env.CRON_SECRET}`, "x-chain-depth": String(depth + 1),
+        // Deployment Protection Vercel: lewati dengan secret otomatis bila diaktifkan.
+        ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}),
+      },
       signal: AbortSignal.timeout(15_000),
     }).catch((e) => console.error("[engine] chain gagal", e));
   }
