@@ -30,10 +30,15 @@ export async function medlinePlus(term: string, max = 2): Promise<Omit<ResearchS
 
 export async function pubmed(term: string, max = 2): Promise<Omit<ResearchSource, "id">[]> {
   const base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
-  const q = `(${term}) AND (systematic[sb] OR guideline[pt]) AND english[lang] AND ("last 10 years"[dp])`;
-  const s = await httpGet(`${base}/esearch.fcgi?db=pubmed&retmode=json&sort=relevance&retmax=${max}&term=${encodeURIComponent(q)}&tool=sakitapa`);
-  if (!s.ok) throw new Error(`PubMed esearch ${s.status}`);
-  const ids: string[] = JSON.parse(s.text)?.esearchresult?.idlist ?? [];
+  // Utamakan topik di JUDUL (lebih relevan), baru jatuh ke pencarian bebas bila kosong.
+  const filters = `AND (systematic[sb] OR guideline[pt]) AND english[lang] AND ("last 10 years"[dp])`;
+  let ids: string[] = [];
+  for (const q of [`(${term}[ti]) ${filters}`, `(${term}) ${filters}`]) {
+    const s = await httpGet(`${base}/esearch.fcgi?db=pubmed&retmode=json&sort=relevance&retmax=${max}&term=${encodeURIComponent(q)}&tool=sakitapa`);
+    if (!s.ok) throw new Error(`PubMed esearch ${s.status}`);
+    ids = JSON.parse(s.text)?.esearchresult?.idlist ?? [];
+    if (ids.length) break;
+  }
   if (!ids.length) return [];
   const sum = await httpGet(`${base}/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(",")}&tool=sakitapa`);
   const abs = await httpGet(`${base}/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${ids.join(",")}&tool=sakitapa`);
