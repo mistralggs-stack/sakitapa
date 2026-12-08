@@ -1,3 +1,4 @@
+import { AdSlot } from "@/components/AdSlot";
 import Link from "next/link";
 import { HeroIllustration } from "@/components/HeroIllustration";
 import { Icon, type IconName } from "@/components/Icon";
@@ -167,6 +168,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </section>
 
         <PartnerSlot locale={locale} />
+        <AdSlot placement="home" label={locale === "id" ? "Iklan" : "Advertisement"} />
 
         {/* BERITA + TOPIK + NEWSLETTER */}
         <section className="grid gap-6 lg:grid-cols-[1.3fr_1fr_1fr]">

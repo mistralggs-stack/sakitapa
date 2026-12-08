@@ -1,12 +1,21 @@
+import { AdSlot } from "@/components/AdSlot";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Disclaimer } from "@/components/Disclaimer";
 import { articles, getArticle } from "@/content/articles";
+import type { Article } from "@/content/types";
 import { getTopic } from "@/content/topics";
 import { getDictionary } from "@/i18n/dictionaries";
 import { resolveLocale } from "@/i18n/params";
-import { fill, formatDate } from "@/lib/site";
+import { fill, formatDate, site } from "@/lib/site";
+import { getPublishedArticle, type PublishedArticle } from "@/lib/published";
+import type { Locale } from "@/i18n/config";
+
+/** Artikel statis (file) atau artikel terbit dari database. Draf database tidak pernah dirender. */
+async function findArticle(locale: Locale, slug: string): Promise<(Article | PublishedArticle) | undefined> {
+  return getArticle(locale, slug) ?? (await getPublishedArticle(locale, slug));
+}
 
 export function generateStaticParams({ params }: { params: { lang: string } }) {
   return articles.filter((a) => a.locale === params.lang).map((a) => ({ slug: a.slug }));
@@ -14,11 +23,14 @@ export function generateStaticParams({ params }: { params: { lang: string } }) {
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/articles/[slug]">): Promise<Metadata> {
   const locale = await resolveLocale(params);
-  const article = getArticle(locale, (await params).slug);
+  const article = await findArticle(locale, (await params).slug);
   if (!article) return {};
+  const seo = "seo" in article ? article.seo : undefined;
   return {
-    title: article.title,
-    description: article.summary,
+    title: seo?.metaTitle ?? article.title,
+    description: seo?.description ?? article.summary,
+    alternates: { canonical: `${site.url}/${locale}/articles/${article.slug}` },
+    openGraph: "image" in article && article.image ? { images: [{ url: `${site.url}/media/articles/${article.slug}.svg`, width: article.image.width, height: article.image.height, alt: article.image.alt }] } : undefined,
     // Draf yang belum ditinjau tidak diindeks mesin pencari.
     robots: article.reviewStatus === "reviewed" ? undefined : { index: false, follow: false },
   };
@@ -27,12 +39,28 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/articles/[
 export default async function ArticlePage({ params }: PageProps<"/[lang]/articles/[slug]">) {
   const locale = await resolveLocale(params);
   const d = getDictionary(locale).article;
-  const article = getArticle(locale, (await params).slug);
+  const article = await findArticle(locale, (await params).slug);
   if (!article) notFound();
   const topic = getTopic(article.topic);
+  const faq = "faq" in article ? article.faq : [];
+  const jsonLd = article.reviewStatus === "reviewed" && !article.placeholder ? {
+    "@context": "https://schema.org",
+    "@type": "MedicalWebPage",
+    headline: article.title,
+    description: article.summary,
+    inLanguage: locale,
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt,
+    lastReviewed: article.updatedAt,
+    ...(article.reviewedBy ? { reviewedBy: { "@type": "Person", name: article.reviewedBy } } : {}),
+    publisher: { "@type": "Organization", name: site.name, url: site.url },
+    citation: article.sources.map((s) => s.url),
+    ...(faq.length ? { mainEntity: { "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) } } : {}),
+  } : null;
 
   return (
     <article className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       <header className="space-y-3">
         {topic && (
           <Link href={`/${locale}/topics/${topic.slug}`} className="text-sm font-semibold uppercase tracking-wide text-teal-700 hover:underline">
@@ -69,6 +97,18 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
         ))}
       </div>
 
+      {faq.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">FAQ</h2>
+          {faq.map((f) => (
+            <div key={f.q}>
+              <h3 className="font-semibold">{f.q}</h3>
+              <p className="text-slate-800">{f.a}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
       {article.seekCare.length > 0 && (
         <section className="rounded-lg border border-rose-300 bg-rose-50 p-5">
           <h2 className="text-lg font-semibold text-rose-900">{d.seekCare}</h2>
@@ -91,6 +131,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
           ))}
         </ol>
       </section>
+      {article.reviewStatus === "reviewed" && !article.placeholder && <AdSlot placement="articleBottom" label={locale === "id" ? "Iklan" : "Advertisement"} />}
     </article>
   );
 }

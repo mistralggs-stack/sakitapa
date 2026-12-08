@@ -18,7 +18,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/category/[slug]">): Promise<Metadata> {
   const locale: Locale = await resolveLocale(params);
   const { slug } = await params;
-  return isCategory(slug) ? { title: label(getUI(locale), slug) } : {};
+  // Category pages are placeholders for now: keep them out of the index but let crawlers follow links.
+  return isCategory(slug) ? { title: label(getUI(locale), slug), robots: { index: false, follow: true } } : {};
 }
 
 export default async function CategoryPage({ params }: PageProps<"/[lang]/category/[slug]">) {

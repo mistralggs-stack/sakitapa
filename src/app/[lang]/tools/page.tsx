@@ -1,3 +1,4 @@
+import { AdSlot } from "@/components/AdSlot";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
@@ -33,6 +34,7 @@ export default async function ToolsIndex({ params }: PageProps<"/[lang]/tools">)
       </ul>
       <p className="text-sm text-slate-600">{ui.tools.note}</p>
       <PartnerSlot locale={locale} />
+      <AdSlot placement="toolsIndex" label={locale === "id" ? "Iklan" : "Advertisement"} />
     </div>
   );
 }
