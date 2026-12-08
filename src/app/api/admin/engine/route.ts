@@ -13,6 +13,8 @@ import { after } from "next/server";
  *   POST {action:"settings", values} -> ubah pengaturan
  *   POST {action:"plan"}             -> rencana hari ini + jalankan worker
  *   POST {action:"select", limit}    -> CEO memilih N topik teratas ke pipeline
+ *   POST {action:"rescore"}           -> hitung ulang skor topik
+ *   GET ?task=<type>                 -> 5 hasil terakhir tugas bertipe itu
  *   POST {action:"tick"}             -> jalankan worker (latar)
  */
 export const maxDuration = 300;
@@ -27,6 +29,10 @@ async function status() {
 
 export async function GET(req: Request) {
   if (!isAdminAuthorized(req.headers.get("authorization"))) return deny();
+  const type = new URL(req.url).searchParams.get("task");
+  if (type) {
+    return Response.json(await query(`select id, status, attempts, error, result, cost_usd, started_at, finished_at from tasks where type=$1 order by created_at desc limit 5`, [type]));
+  }
   return Response.json(await status());
 }
 
@@ -46,6 +52,9 @@ export async function POST(req: Request) {
       await enqueue("ceo.select", { limit }, { dedupeKey: `ceo.select:manual:${Date.now()}`, priority: 84, actor });
       break;
     }
+    case "rescore":
+      await enqueue("topic.score", {}, { dedupeKey: `topic.score:manual:${Date.now()}`, priority: 85, actor });
+      break;
     case "tick":
       break;
     default:
