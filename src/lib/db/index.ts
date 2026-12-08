@@ -40,17 +40,27 @@ async function createPostgres(url: string): Promise<Db> {
     onnotice: () => {},
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const wrap = (s: any): Db => ({
+  const wrap = (s: any, inTx = false): Db => ({
     kind: "postgres",
     async query<T>(text: string, params: unknown[] = []) {
+      // Pooler mode transaksi (Neon/Supavisor) mengabaikan search_path saat koneksi dibuka,
+      // jadi untuk schema selain public setiap query dibungkus transaksi dengan `set local`.
+      if (schema !== "public" && !inTx) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (await (s as any).begin(async (t: any) => {
+          await t.unsafe(`set local search_path to ${schema}`);
+          return t.unsafe(text, params);
+        })) as T[];
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (await (s as any).unsafe(text, params as any[])) as T[];
     },
     async tx<R>(fn: (q: Db) => Promise<R>) {
+      if (inTx) return fn(wrap(s, true));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (await (s as any).begin(async (t: any) => {
         await t.unsafe(`set local search_path to ${schema}`);
-        return fn(wrap(t));
+        return fn(wrap(t, true));
       })) as R;
     },
   });
