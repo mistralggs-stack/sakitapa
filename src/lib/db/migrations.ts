@@ -158,4 +158,23 @@ create table if not exists affiliate_clicks (
   primary key (date, affiliate_id)
 );
 `,
+  // 3: perbaiki jsonb yang sempat tersimpan sebagai string (bug driver postgres.js, 2026-12-08)
+  `
+update settings set value = (value #>> '{}')::jsonb where jsonb_typeof(value) = 'string' and (value #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update tasks set payload = (payload #>> '{}')::jsonb where jsonb_typeof(payload) = 'string' and (payload #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update tasks set result = (result #>> '{}')::jsonb where jsonb_typeof(result) = 'string' and (result #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update audit_log set detail = (detail #>> '{}')::jsonb where jsonb_typeof(detail) = 'string' and (detail #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update memory set value = (value #>> '{}')::jsonb where jsonb_typeof(value) = 'string' and (value #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update topics set score_detail = (score_detail #>> '{}')::jsonb where jsonb_typeof(score_detail) = 'string' and (score_detail #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update topics set source = (source #>> '{}')::jsonb where jsonb_typeof(source) = 'string' and (source #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set body = (body #>> '{}')::jsonb where jsonb_typeof(body) = 'string' and (body #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set sources = (sources #>> '{}')::jsonb where jsonb_typeof(sources) = 'string' and (sources #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set research = (research #>> '{}')::jsonb where jsonb_typeof(research) = 'string' and (research #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set factcheck = (factcheck #>> '{}')::jsonb where jsonb_typeof(factcheck) = 'string' and (factcheck #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set seo = (seo #>> '{}')::jsonb where jsonb_typeof(seo) = 'string' and (seo #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set image = (image #>> '{}')::jsonb where jsonb_typeof(image) = 'string' and (image #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set ai = (ai #>> '{}')::jsonb where jsonb_typeof(ai) = 'string' and (ai #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update articles set origin = (origin #>> '{}')::jsonb where jsonb_typeof(origin) = 'string' and (origin #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+update reports set data = (data #>> '{}')::jsonb where jsonb_typeof(data) = 'string' and (data #>> '{}') ~ '^(\\{|\\[|true$|false$|null$|-?[0-9]+(\\.[0-9]+)?$)';
+`,
 ];
