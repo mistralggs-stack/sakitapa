@@ -45,6 +45,11 @@ export async function setSetting<K extends SettingKey>(key: K, value: Settings[K
     [key, j(value)],
   );
   await audit(actor, "settings.update", "setting", key, { value });
+  // Tugas yang ditunda karena AI mati atau anggaran habis langsung dibangunkan begitu founder
+  // menyalakan AI atau menaikkan batas, alih-alih menunggu jeda penundaan (sampai 24 jam).
+  if (key === "ai.enabled" || key === "limits.dailyAiUsd" || key === "limits.monthlyAiUsd") {
+    await query(`update tasks set run_after = now() where status = 'queued' and run_after > now() and error is not null`);
+  }
 }
 
 /** Catat satu kejadian ke audit log. Semua aksi penting lewat sini. */

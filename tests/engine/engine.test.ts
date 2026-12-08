@@ -168,6 +168,10 @@ describe("pagar pengaman", () => {
     const w = r.ran.find((x) => x.type === "content.write");
     assert.equal(w?.outcome, "deferred");
     assert.equal(llmCalls, 0);
+    // Begitu founder menyalakan AI, tugas yang ditunda langsung bisa jalan lagi.
+    await setSetting("ai.enabled", true, "test");
+    const [row] = await query<{ due: boolean }>(`select run_after <= now() as due from tasks where type='content.write'`);
+    assert.equal(row.due, true);
   });
 
   test("batas biaya AI harian menolak panggilan sebelum terjadi", async () => {
