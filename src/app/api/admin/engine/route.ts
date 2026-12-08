@@ -15,6 +15,7 @@ import { after } from "next/server";
  *   POST {action:"select", limit}    -> CEO memilih N topik teratas ke pipeline
  *   POST {action:"rescore"}           -> hitung ulang skor topik
  *   GET ?task=<type>                 -> 5 hasil terakhir tugas bertipe itu
+ *   POST {action:"research", slug}   -> riset ulang satu topik
  *   POST {action:"tick"}             -> jalankan worker (latar)
  */
 export const maxDuration = 300;
@@ -55,6 +56,14 @@ export async function POST(req: Request) {
     case "rescore":
       await enqueue("topic.score", {}, { dedupeKey: `topic.score:manual:${Date.now()}`, priority: 85, actor });
       break;
+    case "research": {
+      // Riset ulang satu topik (mis. setelah agen riset diperbaiki). Draf berikutnya memakai paket baru.
+      const slug = String((body as { slug?: string }).slug ?? "");
+      const [t] = await query<{ id: string }>(`select id from topics where slug=$1`, [slug]);
+      if (!t) return Response.json({ error: "topic not found" }, { status: 404 });
+      await enqueue("research.gather", { topicId: t.id }, { dedupeKey: `research.gather:${t.id}:redo:${Date.now()}`, pipelineId: t.id, priority: 40, actor });
+      break;
+    }
     case "tick":
       break;
     default:
