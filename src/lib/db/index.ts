@@ -38,6 +38,10 @@ async function createPostgres(url: string): Promise<Db> {
     idle_timeout: 20,
     connection: { search_path: schema, application_name: "sakitapa-engine" },
     onnotice: () => {},
+    // Kita selalu mengirim jsonb sebagai string JSON; jangan di-JSON.stringify ulang oleh driver.
+    types: {
+      jsonText: { to: 3802, from: [114, 3802], serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)), parse: (x: string) => JSON.parse(x) },
+    },
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const wrap = (s: any, inTx = false): Db => ({

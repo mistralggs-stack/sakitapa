@@ -24,7 +24,11 @@ export type EnqueueOptions = {
 /** Nama agen untuk tiap tipe tugas (untuk laporan aktivitas). */
 export const agentOf = (type: string) => type.split(".")[0];
 
-const norm = (t: Task): Task => ({ ...t, priority: n(t.priority), attempts: n(t.attempts), max_attempts: n(t.max_attempts), cost_usd: n(t.cost_usd) });
+const obj = (v: unknown) => {
+  if (typeof v !== "string") return v;
+  try { return JSON.parse(v); } catch { return v; }
+};
+const norm = (t: Task): Task => ({ ...t, payload: obj(t.payload) as Task["payload"], result: obj(t.result), priority: n(t.priority), attempts: n(t.attempts), max_attempts: n(t.max_attempts), cost_usd: n(t.cost_usd) });
 
 /**
  * Masukkan tugas ke antrean. Bila dedupeKey sudah ada, tugas lama dikembalikan
