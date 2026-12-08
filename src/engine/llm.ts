@@ -101,7 +101,11 @@ async function httpCall(model: string, messages: ChatMessage[], maxOut: number) 
   const res = await fetch(`${auth.base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${auth.key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: m, messages, response_format: { type: "json_object" }, max_completion_tokens: maxOut }),
+    body: JSON.stringify({
+      model: m, messages, response_format: { type: "json_object" }, max_completion_tokens: maxOut,
+      // Hemat biaya: model penalaran OpenAI cukup dengan usaha rendah untuk tugas berbasis sumber.
+      ...(/(^|\/)gpt-5/.test(m) ? { reasoning_effort: "low" } : {}),
+    }),
     signal: AbortSignal.timeout(180_000),
   });
   const body = (await res.json().catch(() => ({}))) as {
