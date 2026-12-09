@@ -8,7 +8,8 @@ export type Source = {
   accessed: string;
 };
 
-export type ReviewStatus = "draft" | "reviewed";
+/** unreviewed = terbit atas keputusan founder, lolos cek fakta otomatis, BELUM ditinjau dokter. */
+export type ReviewStatus = "draft" | "unreviewed" | "reviewed";
 
 export type Article = {
   slug: string;

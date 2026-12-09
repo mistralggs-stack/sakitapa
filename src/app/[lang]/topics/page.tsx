@@ -14,7 +14,7 @@ export default async function TopicIndex({ params }: PageProps<"/[lang]/topics">
   const locale = await resolveLocale(params);
   const d = getDictionary(locale);
   return (
-    <div>
+    <div className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-3xl font-bold">{d.topics.indexTitle}</h1>
       <p className="mt-2 text-slate-600">{d.topics.indexIntro}</p>
       <div className="mt-8 grid gap-8 md:grid-cols-2">

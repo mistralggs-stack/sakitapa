@@ -1,6 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
-import { topics } from "@/content/topics";
-import { hasLocale } from "@/i18n/config";
+import { safeEqual } from "@/lib/auth";
+import { DatabaseNotConfiguredError } from "@/lib/db";
+import { validateDraft } from "@/lib/drafts/validate";
+import { upsertDraft } from "@/engine/articles";
+import { enqueue } from "@/engine/queue";
+import { slugify } from "@/engine/agents/seo";
 
 /**
  * Webhook untuk menerima DRAF artikel dari n8n.
@@ -8,85 +11,49 @@ import { hasLocale } from "@/i18n/config";
  * POST /api/webhooks/n8n/draft
  * Header: Authorization: Bearer <N8N_WEBHOOK_SECRET>
  *
- * Endpoint ini TIDAK menerbitkan artikel. Draf hanya divalidasi dan (nanti)
- * disimpan untuk ditinjau manusia sebelum terbit.
- * TODO: simpan ke database (mis. Supabase) dengan reviewStatus "draft".
+ * Draf masuk ke tabel articles (status draft), lalu otomatis melewati verifikasi
+ * sumber, fact check, visual, dan SEO sebelum masuk antrean review manusia.
+ * Endpoint ini TIDAK pernah menerbitkan artikel.
  */
-
-type DraftPayload = {
-  locale: "id" | "en";
-  title: string;
-  summary: string;
-  topic: string;
-  sections: { heading: string; paragraphs: string[] }[];
-  seekCare?: string[];
-  sources: { title: string; publisher: string; url: string; accessed: string }[];
-};
+const MAX_BYTES = 200_000;
 
 function authorized(req: Request) {
   const secret = process.env.N8N_WEBHOOK_SECRET;
   if (!secret) return false;
-  const header = req.headers.get("authorization") ?? "";
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-const isStr = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
-
-function validate(body: unknown): { ok: true; draft: DraftPayload } | { ok: false; errors: string[] } {
-  const errors: string[] = [];
-  const b = (body ?? {}) as Record<string, unknown>;
-  if (!isStr(b.locale) || !hasLocale(b.locale)) errors.push("locale harus \"id\" atau \"en\"");
-  if (!isStr(b.title)) errors.push("title wajib diisi");
-  if (!isStr(b.summary)) errors.push("summary wajib diisi");
-  if (!isStr(b.topic) || !topics.some((t) => t.slug === b.topic)) errors.push("topic harus slug topik yang terdaftar");
-  if (
-    !Array.isArray(b.sections) ||
-    b.sections.length === 0 ||
-    !b.sections.every((s) => isStr(s?.heading) && Array.isArray(s?.paragraphs) && s.paragraphs.every(isStr))
-  )
-    errors.push("sections wajib berisi minimal satu bagian {heading, paragraphs[]}");
-  if (
-    !Array.isArray(b.sources) ||
-    b.sources.length === 0 ||
-    !b.sources.every((s) => isStr(s?.title) && isStr(s?.publisher) && isStr(s?.accessed) && isStr(s?.url) && /^https:\/\//.test(s.url))
-  )
-    errors.push("sources wajib berisi minimal satu sumber {title, publisher, url (https), accessed}");
-  if (b.seekCare !== undefined && (!Array.isArray(b.seekCare) || !b.seekCare.every(isStr)))
-    errors.push("seekCare harus array string");
-  return errors.length ? { ok: false, errors } : { ok: true, draft: b as DraftPayload };
+  return safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`);
 }
 
 export async function POST(req: Request) {
-  if (!authorized(req)) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
-
+  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const raw = await req.text();
+  if (raw.length > MAX_BYTES) return Response.json({ error: "payload too large" }, { status: 413 });
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     return Response.json({ error: "invalid JSON" }, { status: 400 });
   }
-
-  const result = validate(body);
-  if (!result.ok) {
-    return Response.json({ error: "invalid payload", details: result.errors }, { status: 422 });
+  const result = validateDraft(body);
+  if (!result.ok) return Response.json({ error: "invalid payload", details: result.errors }, { status: 422 });
+  const d = result.draft;
+  const sources = d.sources.map((s, i) => ({ id: `S${i + 1}`, ...s }));
+  try {
+    const { id, version } = await upsertDraft({
+      slug: slugify(d.translationKey ?? d.title) || "draf",
+      locale: d.locale,
+      draft: {
+        title: d.title, summary: d.summary, seekCare: d.seekCare ?? [], faq: [],
+        sections: d.sections.map((s) => ({ ...s, sourceIds: sources.map((x) => x.id) })),
+      },
+      sources,
+      origin: { via: "n8n", topic: d.topic, translationKey: d.translationKey, ...d.origin },
+      actor: "n8n-webhook",
+    });
+    await enqueue("sources.verify", { articleId: id }, { dedupeKey: `sources.verify:${id}:v${version}`, priority: 43, actor: "n8n-webhook" });
+    return Response.json({ status: "stored", id, version, reviewStatus: "draft", aiAssisted: true }, { status: 201 });
+  } catch (err) {
+    if (err instanceof DatabaseNotConfiguredError) return Response.json({ error: "database not configured", details: [err.message] }, { status: 503 });
+    console.error("[n8n-draft] gagal menyimpan", err);
+    return Response.json({ error: "storage error", details: [err instanceof Error ? err.message : "unknown"] }, { status: 500 });
   }
-
-  const slug = result.draft.title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 80);
-
-  // Stub: belum ada penyimpanan. Draf selalu berstatus "draft" dan aiAssisted.
-  console.info("[n8n-draft] diterima", { slug, locale: result.draft.locale, topic: result.draft.topic, sources: result.draft.sources.length });
-
-  return Response.json(
-    { status: "accepted", slug, locale: result.draft.locale, reviewStatus: "draft", aiAssisted: true, stored: false },
-    { status: 202 },
-  );
 }

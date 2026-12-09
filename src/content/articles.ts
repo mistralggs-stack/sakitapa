@@ -100,3 +100,9 @@ export function latestArticles(locale: Locale, limit = 6) {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, limit);
 }
+
+/** Perkiraan waktu baca (menit), ~200 kata per menit. */
+export function readingMinutes(article: Article) {
+  const text = [article.summary, ...article.sections.flatMap((s) => [s.heading, ...s.paragraphs]), ...article.seekCare].join(" ");
+  return Math.max(1, Math.round(text.split(/\s+/).length / 200));
+}
