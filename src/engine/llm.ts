@@ -4,7 +4,7 @@ import { assertAiBudget, estimateUsd, recordCost } from "./costs";
 /**
  * Klien LLM tunggal. Default: Vercel AI Gateway (OpenAI-compatible).
  * Autentikasi: AI_GATEWAY_API_KEY, atau token OIDC Vercel (otomatis di deployment Vercel).
- * Alternatif: OPENAI_API_KEY langsung ke OpenAI (model tanpa awalan "openai/").
+ * OPENAI_API_KEY (bila dipasang) dipakai lebih dulu, langsung ke OpenAI (model tanpa awalan "openai/").
  * ENGINE_LLM=mock untuk tes (tanpa jaringan, biaya 0).
  *
  * Setiap panggilan: cek anggaran dulu (Cost Controller), lalu catat biaya nyata.
@@ -20,6 +20,8 @@ export function setMockLlm(fn: MockFn | null) {
 }
 
 async function gatewayAuth(): Promise<{ base: string; key: string; provider: string } | null> {
+  // Kunci yang dipasang founder secara eksplisit menang atas token OIDC bawaan Vercel.
+  if (process.env.OPENAI_API_KEY) return { base: "https://api.openai.com/v1", key: process.env.OPENAI_API_KEY, provider: "openai" };
   if (process.env.AI_GATEWAY_API_KEY) return { base: "https://ai-gateway.vercel.sh/v1", key: process.env.AI_GATEWAY_API_KEY, provider: "vercel-ai-gateway" };
   try {
     const { getVercelOidcToken } = await import("@vercel/oidc");
@@ -29,7 +31,6 @@ async function gatewayAuth(): Promise<{ base: string; key: string; provider: str
     // bukan di Vercel / token tidak tersedia
   }
   if (process.env.VERCEL_OIDC_TOKEN) return { base: "https://ai-gateway.vercel.sh/v1", key: process.env.VERCEL_OIDC_TOKEN, provider: "vercel-ai-gateway" };
-  if (process.env.OPENAI_API_KEY) return { base: "https://api.openai.com/v1", key: process.env.OPENAI_API_KEY, provider: "openai" };
   return null;
 }
 
@@ -113,6 +114,8 @@ async function httpCall(model: string, messages: ChatMessage[], maxOut: number) 
     usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number | string };
     error?: { message?: string };
   };
+  // 401/402/403 = akun/kredensial/billing belum siap: tunda tugas (tanpa membakar percobaan), bukan gagal.
+  if ([401, 402, 403].includes(res.status)) throw new LlmNotConfiguredError(`AI ${res.status} (${auth.provider}): ${body.error?.message ?? "akses ditolak"}`);
   if (!res.ok) throw new Error(`AI ${res.status}: ${body.error?.message ?? "error"}`);
   const cost = body.usage?.cost;
   return {
