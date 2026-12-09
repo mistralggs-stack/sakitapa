@@ -15,6 +15,7 @@ import { after } from "next/server";
  *   POST {action:"select", limit}    -> CEO memilih N topik teratas ke pipeline
  *   POST {action:"rescore"}           -> hitung ulang skor topik
  *   GET ?task=<type>                 -> 5 hasil terakhir tugas bertipe itu
+ *   GET ?audit=<n>                   -> n baris audit log terakhir
  *   POST {action:"research", slug}   -> riset ulang satu topik
  *   POST {action:"tick"}             -> jalankan worker (latar)
  */
@@ -30,7 +31,11 @@ async function status() {
 
 export async function GET(req: Request) {
   if (!isAdminAuthorized(req.headers.get("authorization"))) return deny();
-  const type = new URL(req.url).searchParams.get("task");
+  const sp = new URL(req.url).searchParams;
+  if (sp.has("audit")) {
+    return Response.json(await query(`select at, actor, action, entity_type, entity_id, detail from audit_log order by id desc limit $1`, [Math.min(100, Number(sp.get("audit")) || 20)]));
+  }
+  const type = sp.get("task");
   if (type) {
     return Response.json(await query(`select id, status, attempts, error, result, cost_usd, started_at, finished_at from tasks where type=$1 order by created_at desc limit 5`, [type]));
   }
