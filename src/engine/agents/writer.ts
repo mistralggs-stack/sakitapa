@@ -12,7 +12,7 @@ export function writerMessages(research: ResearchPackage, plan: Outline, issues?
     "3. Bahasa awam, ramah, kalimat pendek. Gunakan istilah Indonesia yang umum; istilah medis dijelaskan.",
     "4. Bagian 'Kapan harus ke dokter' dan daftar seekCare wajib berisi tanda bahaya yang jelas dari sumber.",
     "5. Ini informasi umum, bukan pengganti dokter. Jangan menambahkan klaim di luar sumber.",
-    "Balas HANYA JSON: {title, summary, sections:[{heading, paragraphs:[...], sourceIds:[\"S1\"]}], seekCare:[...], faq:[{q,a}]}.",
+    "Ringkasan (summary) maksimal 300 karakter. Balas HANYA JSON: {title, summary, sections:[{heading, paragraphs:[...], sourceIds:[\"S1\"]}], seekCare:[...], faq:[{q,a}]}.",
   ].join("\n");
   const user = [
     `Kata kunci target: ${plan.targetKeyword}`,

@@ -36,10 +36,22 @@ export const Outline = z.object({
 });
 export type Outline = z.infer<typeof Outline>;
 
+/** Potong teks terlalu panjang di batas kalimat/kata, bukan menolak seluruh draf (hemat biaya AI). */
+export function clip(max: number) {
+  return (v: unknown) => {
+    if (typeof v !== "string" || v.length <= max) return v;
+    const cut = v.slice(0, max);
+    const sentence = cut.lastIndexOf(". ");
+    if (sentence > max * 0.6) return cut.slice(0, sentence + 1);
+    const word = cut.lastIndexOf(" ");
+    return (word > 0 ? cut.slice(0, word) : cut).replace(/[,;:]$/, "") + "…";
+  };
+}
+
 /** Output terstruktur Content Writer (divalidasi zod). */
 export const ArticleDraft = z.object({
   title: z.string().min(10).max(120),
-  summary: z.string().min(40).max(400),
+  summary: z.preprocess(clip(400), z.string().min(40).max(400)),
   sections: z.array(z.object({
     heading: z.string().min(3),
     paragraphs: z.array(z.string().min(20)).min(1),

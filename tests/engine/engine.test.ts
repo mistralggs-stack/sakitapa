@@ -306,3 +306,11 @@ describe("restart", () => {
     }
   });
 });
+
+test("ringkasan draf yang terlalu panjang dipotong, bukan ditolak", async () => {
+  const { clip } = await import("../../src/engine/types");
+  const long = "Kalimat pertama yang cukup panjang untuk ringkasan. ".repeat(12);
+  const out = clip(400)(long) as string;
+  assert.ok(out.length <= 400);
+  assert.ok(out.endsWith("."));
+});
