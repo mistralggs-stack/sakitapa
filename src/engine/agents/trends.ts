@@ -115,7 +115,11 @@ export async function selectTopics(limit?: number) {
   const max = limit ?? (await getSetting("limits.dailyNewTopics"));
   const picked = await query<{ id: string; slug: string; score: unknown }>(
     `update topics set status='in_pipeline', updated_at=now() where id in (
-       select id from topics where status in ('discovered','selected') order by score desc, created_at limit $1)
+       -- Pemerataan: dahulukan kluster yang paling sedikit punya artikel/pipeline, lalu skor tertinggi.
+       select t.id from topics t where t.status in ('discovered','selected')
+       order by (select count(*) from topics t2 where t2.cluster is not distinct from t.cluster and t2.status not in ('discovered','selected','rejected')) asc,
+                t.score desc, t.created_at
+       limit $1)
      returning id, slug, score`, [max]);
   return picked.map((p) => ({ ...p, score: n(p.score) }));
 }

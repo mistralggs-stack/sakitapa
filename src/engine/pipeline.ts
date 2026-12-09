@@ -1,7 +1,7 @@
 import { n, query } from "@/lib/db";
 import { enqueue, type EnqueueOptions, type Task } from "./queue";
 import { getMemory, getSetting, setMemory, audit } from "./settings";
-import { getArticle, patchArticle, publishApproved, upsertDraft, type ArticleRow } from "./articles";
+import { getArticle, patchArticle, publishApproved, publishWithoutMedicalReview, upsertDraft, type ArticleRow } from "./articles";
 import { getSeed } from "./seeds";
 import { jakartaDate } from "./time";
 import type { ArticleDraft, Outline, ResearchPackage, RiskLevel, Seed } from "./types";
@@ -195,6 +195,11 @@ export const handlers: Record<string, Handler> = {
     const status = passed ? "in_review" : "needs_changes";
     await patchArticle(a.id, { seo, status });
     await audit("seo-agent", "article.ready_for_review", "article", a.id, { status, risk: a.risk_level });
+    // Terbit otomatis hanya bila founder menyalakannya; pagar (lolos cek fakta, bukan risiko tinggi) ada di fungsi terbit.
+    if (passed && (await getSetting("publish.autoUnreviewed"))) {
+      const pub = await publishWithoutMedicalReview({ actor: "publishing-agent", ids: [a.id] });
+      if (pub.published.length) return { status: "published", metaTitle: seo.metaTitle, description: seo.description, issues: seo.issues };
+    }
     return { status, metaTitle: seo.metaTitle, description: seo.description, issues: seo.issues };
   },
 

@@ -5,7 +5,8 @@ import { Icon, type IconName } from "@/components/Icon";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { PartnerSlot } from "@/components/PartnerSlot";
 import { SectionHeader } from "@/components/Section";
-import { latestArticles, readingMinutes } from "@/content/articles";
+import { readingMinutes } from "@/content/articles";
+import { getSiteArticles } from "@/lib/siteArticles";
 import { bodyParts } from "@/content/bodyParts";
 import { latestNews } from "@/content/news";
 import { referenceSources } from "@/content/sources";
@@ -34,7 +35,7 @@ const plannedArticles: { cat: Record<Locale, string>; icon: IconName; tone: stri
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const locale = await resolveLocale(params);
   const ui = getUI(locale);
-  const latest = latestArticles(locale, 4);
+  const latest = (await getSiteArticles(locale)).slice(0, 4);
   const planned = plannedArticles.slice(0, Math.max(0, 4 - latest.length));
   const news = latestNews(locale);
 
