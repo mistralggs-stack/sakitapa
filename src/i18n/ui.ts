@@ -5,7 +5,7 @@ import type { Locale } from "./config";
 
 const id = {
   brandTagline: "Kenali gejalanya. Pahami kesehatanmu.",
-  trust: ["Mencantumkan sumber", "Konten AI diberi label", "Tanpa iklan obat & suplemen"],
+  trust: ["Mencantumkan sumber", "Informasi umum, bukan diagnosis", "Tanpa iklan obat & suplemen"],
   nav: {
     home: "Beranda",
     symptoms: "Gejala",
@@ -109,9 +109,8 @@ const id = {
     intro: "Sakitapa adalah situs informasi kesehatan umum berbahasa Indonesia dan Inggris. Kami tidak memberi diagnosis dan tidak menggantikan dokter.",
     howTitle: "Cara konten dibuat",
     how: [
-      "Draf artikel disusun dengan bantuan AI dari sumber kesehatan resmi dan ilmiah.",
-      "Editor memeriksa setiap klaim terhadap sumbernya sebelum terbit.",
-      "Artikel yang dibuat dengan bantuan AI selalu diberi label dan mencantumkan sumber.",
+      "Artikel disusun dari sumber kesehatan resmi dan ilmiah, dan selalu mencantumkan sumbernya.",
+      "Setiap klaim dicek terhadap sumbernya sebelum terbit.",
       "Label \"ditinjau tenaga kesehatan\" hanya dipakai bila artikel benar-benar sudah ditinjau oleh tenaga kesehatan bernama.",
       "Artikel ditinjau ulang secara berkala dan bisa dikoreksi. Temukan kesalahan? Beri tahu kami.",
     ],
@@ -148,7 +147,7 @@ export type UI = typeof id;
 
 const en: UI = {
   brandTagline: "Know the symptoms. Understand your health.",
-  trust: ["Sources listed", "AI content labelled", "No drug or supplement ads"],
+  trust: ["Sources listed", "General info, not a diagnosis", "No drug or supplement ads"],
   nav: {
     home: "Home",
     symptoms: "Symptoms",
@@ -252,9 +251,8 @@ const en: UI = {
     intro: "Sakitapa is a general health information site in Indonesian and English. We do not diagnose and do not replace a doctor.",
     howTitle: "How content is made",
     how: [
-      "Article drafts are written with AI assistance from official and scientific health sources.",
-      "An editor checks every claim against its source before publishing.",
-      "Articles written with AI assistance are always labelled and list their sources.",
+      "Articles are written from official and scientific health sources and always list them.",
+      "Every claim is checked against its source before publishing.",
       "The \"reviewed by a health professional\" label is only used when a named health professional has actually reviewed the article.",
       "Articles are re-reviewed regularly and can be corrected. Found a mistake? Let us know.",
     ],
