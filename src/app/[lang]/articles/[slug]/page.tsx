@@ -75,21 +75,14 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-900">
               {d.reviewed}{article.reviewedBy ? ` ${d.reviewedBy} ${article.reviewedBy}` : ""}
             </span>
-          ) : article.reviewStatus === "unreviewed" ? (
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">{d.unreviewed}</span>
-          ) : (
+          ) : article.reviewStatus === "draft" ? (
             <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-900">{d.draft}</span>
-          )}
-          {article.aiAssisted && <span className="rounded-full bg-indigo-100 px-3 py-1 text-indigo-900">{d.ai}</span>}
+          ) : null}
         </div>
       </header>
 
       {article.placeholder && (
         <p className="rounded-lg border border-dashed border-rose-400 bg-rose-50 p-4 text-sm text-rose-900">{d.placeholder}</p>
-      )}
-
-      {article.reviewStatus === "unreviewed" && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{d.unreviewedNote}</p>
       )}
 
       <Disclaimer locale={locale} />

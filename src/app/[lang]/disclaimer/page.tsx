@@ -13,8 +13,6 @@ export default async function DisclaimerPage({ params }: PageProps<"/[lang]/disc
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 leading-relaxed">
       <h1 className="text-3xl font-bold">{d.pageTitle}</h1>
       {d.page.map((p) => <p key={p}>{fill(p)}</p>)}
-      <h2 className="pt-4 text-xl font-semibold">{d.aiTitle}</h2>
-      <p>{d.ai}</p>
       <h2 className="pt-4 text-xl font-semibold">{d.sourcesTitle}</h2>
       <p>{d.sources}</p>
     </div>
