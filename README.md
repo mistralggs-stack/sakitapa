@@ -11,6 +11,10 @@ npm run dev                  # http://localhost:3000 -> diarahkan ke /id atau /e
 npm run build                # build produksi
 ```
 
+## Mesin bisnis otomatis
+
+Antrean tugas, agen, jadwal harian, dan command center `/admin`: lihat [docs/engine.md](docs/engine.md).
+
 ## Struktur
 
 | Path | Isi |

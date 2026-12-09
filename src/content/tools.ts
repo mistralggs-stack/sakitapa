@@ -17,7 +17,7 @@ export const tools: ToolMeta[] = [
   { slug: "bmi", icon: "scale", tone: "text-sky-600 bg-sky-50",
     name: { id: "Kalkulator BMI", en: "BMI Calculator" },
     short: { id: "Cek status berat badan & kategori", en: "Check your weight status & category" },
-    keywords: "bmi imt indeks massa tubuh berat badan body mass index weight" },
+    keywords: "bmi imt indeks massa tubuh berat badan kemenkes asia pasifik body mass index weight" },
   { slug: "kalori", icon: "flame", tone: "text-orange-500 bg-orange-50",
     name: { id: "Kalkulator Kalori", en: "Calorie Calculator" },
     short: { id: "Hitung kebutuhan kalori harian", en: "Estimate your daily calorie needs" },
@@ -45,7 +45,7 @@ export const tools: ToolMeta[] = [
   { slug: "konversi", icon: "convert", tone: "text-emerald-600 bg-emerald-50",
     name: { id: "Konversi Satuan", en: "Unit Converter" },
     short: { id: "mg/dL ke mmol/L, kg, °C, IU, dll.", en: "mg/dL to mmol/L, kg, °C, IU, etc." },
-    keywords: "konversi satuan gula darah kolesterol mmol mg iu convert unit glucose cholesterol" },
+    keywords: "konversi satuan gula darah kolesterol trigliserida kreatinin mmol mg umol iu vitamin d suhu convert unit glucose cholesterol triglycerides creatinine" },
 ];
 
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);

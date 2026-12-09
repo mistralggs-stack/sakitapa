@@ -20,7 +20,7 @@ export function PartnerSlot({ locale }: { locale: Locale }) {
   return (
     <aside className="grid gap-3 sm:grid-cols-2">
       {items.map((a) => (
-        <a key={a.id} href={a.url} rel="sponsored noopener" target="_blank" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-500">
+        <a key={a.id} href={`/go/${a.id}`} rel="sponsored noopener" target="_blank" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-500">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{p.label} · {a.partner}</p>
           <p className="mt-1 font-semibold text-slate-900">{a.title}</p>
           <p className="mt-1 text-sm text-slate-600">{a.description}</p>
