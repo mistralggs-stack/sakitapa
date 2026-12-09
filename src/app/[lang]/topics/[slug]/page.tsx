@@ -15,7 +15,14 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/topics/[slug]">): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const topic = getTopic((await params).slug);
-  return topic ? { title: topic.name[locale], description: topic.description[locale] } : {};
+  if (!topic) return {};
+  // Only index topics that have at least one reviewed, non-placeholder article.
+  const hasContent = articlesForTopic(locale, topic.slug).some((a) => a.reviewStatus !== "draft" && !a.placeholder);
+  return {
+    title: topic.name[locale],
+    description: topic.description[locale],
+    ...(hasContent ? {} : { robots: { index: false, follow: true } }),
+  };
 }
 
 export default async function TopicPage({ params }: PageProps<"/[lang]/topics/[slug]">) {
@@ -26,7 +33,7 @@ export default async function TopicPage({ params }: PageProps<"/[lang]/topics/[s
   const list = articlesForTopic(locale, topic.slug);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <nav className="text-sm text-slate-500">
         <Link href={`/${locale}/topics`} className="hover:underline">{d.topics.breadcrumb}</Link> / {d.groups[topic.group] ?? topic.group}
       </nav>

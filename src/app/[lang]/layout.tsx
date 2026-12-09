@@ -27,9 +27,9 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const locale = await resolveLocale(params);
   return (
     <html lang={locale} className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
+      <body className="flex min-h-full flex-col bg-white text-slate-900">
         <SiteHeader locale={locale} />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+        <main className="w-full flex-1">{children}</main>
         <SiteFooter locale={locale} />
       </body>
     </html>
