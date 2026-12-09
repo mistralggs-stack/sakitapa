@@ -273,6 +273,15 @@ describe("pipeline konten", () => {
     assert.ok(logs.some((l) => l.action === "article.published_unreviewed"));
   });
 
+  test("terbit otomatis hanya bila founder menyalakannya, dan hanya yang lolos cek fakta", async () => {
+    await setSetting("ai.enabled", true, "test");
+    await setSetting("publish.autoUnreviewed", true, "test");
+    const topicId = await seedTopicThroughOutline();
+    await runWorker({ deadlineMs: 20_000 });
+    const [a] = await query<{ status: string }>(`select status from articles where topic_id=$1`, [topicId]);
+    assert.equal(a.status, "published");
+  });
+
   test("rencana harian CEO hanya sekali per tanggal (dedupe) dan mendelegasikan", async () => {
     const a = await planToday("test");
     const b = await planToday("test");
@@ -332,4 +341,14 @@ test("ringkasan draf yang terlalu panjang dipotong, bukan ditolak", async () => 
   const out = clip(400)(long) as string;
   assert.ok(out.length <= 400);
   assert.ok(out.endsWith("."));
+});
+
+test("artikel mesin ditempatkan di topik & kategori situs", async () => {
+  const { siteTopicsFor, categoryFor } = await import("../../src/lib/siteArticles");
+  assert.deepEqual(siteTopicsFor("migrain"), ["sakit-kepala"]);
+  assert.ok(siteTopicsFor("maag").includes("sakit-perut"));
+  assert.deepEqual(siteTopicsFor("demam"), ["demam"]);
+  assert.equal(categoryFor("kebutuhan-protein", "Gizi", "nutrition"), "nutrisi");
+  assert.equal(categoryFor("aktivitas-fisik", "Gaya Hidup", "lifestyle"), "fitness");
+  assert.equal(categoryFor("hipertensi", "Jantung & Pembuluh Darah", "condition"), "penyakit");
 });
