@@ -31,8 +31,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/articles/[
     description: seo?.description ?? article.summary,
     alternates: { canonical: `${site.url}/${locale}/articles/${article.slug}` },
     openGraph: "image" in article && article.image ? { images: [{ url: `${site.url}/media/articles/${article.slug}.svg`, width: article.image.width, height: article.image.height, alt: article.image.alt }] } : undefined,
-    // Draf yang belum ditinjau tidak diindeks mesin pencari.
-    robots: article.reviewStatus === "reviewed" ? undefined : { index: false, follow: false },
+    // Draf tidak diindeks mesin pencari. Artikel terbit (termasuk yang belum ditinjau dokter) boleh diindeks.
+    robots: article.reviewStatus === "draft" ? { index: false, follow: false } : undefined,
   };
 }
 
@@ -43,7 +43,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
   if (!article) notFound();
   const topic = getTopic(article.topic);
   const faq = "faq" in article ? article.faq : [];
-  const jsonLd = article.reviewStatus === "reviewed" && !article.placeholder ? {
+  const jsonLd = article.reviewStatus !== "draft" && !article.placeholder ? {
     "@context": "https://schema.org",
     "@type": "MedicalWebPage",
     headline: article.title,
@@ -51,7 +51,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
     inLanguage: locale,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
-    lastReviewed: article.updatedAt,
+    ...(article.reviewStatus === "reviewed" ? { lastReviewed: article.updatedAt } : {}),
     ...(article.reviewedBy ? { reviewedBy: { "@type": "Person", name: article.reviewedBy } } : {}),
     publisher: { "@type": "Organization", name: site.name, url: site.url },
     citation: article.sources.map((s) => s.url),
@@ -75,6 +75,8 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-900">
               {d.reviewed}{article.reviewedBy ? ` ${d.reviewedBy} ${article.reviewedBy}` : ""}
             </span>
+          ) : article.reviewStatus === "unreviewed" ? (
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">{d.unreviewed}</span>
           ) : (
             <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-900">{d.draft}</span>
           )}
@@ -84,6 +86,10 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/article
 
       {article.placeholder && (
         <p className="rounded-lg border border-dashed border-rose-400 bg-rose-50 p-4 text-sm text-rose-900">{d.placeholder}</p>
+      )}
+
+      {article.reviewStatus === "unreviewed" && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{d.unreviewedNote}</p>
       )}
 
       <Disclaimer locale={locale} />

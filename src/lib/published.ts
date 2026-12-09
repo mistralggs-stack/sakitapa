@@ -36,8 +36,9 @@ export async function getPublishedArticles(locale?: Locale): Promise<PublishedAr
       sections: (r.body.sections ?? []).map((s) => ({ heading: s.heading, paragraphs: s.paragraphs })),
       seekCare: r.body.seekCare ?? [], faq: r.body.faq ?? [],
       sources: (r.sources ?? []).map((s) => ({ title: s.title, publisher: s.publisher, url: s.url, accessed: s.accessed })),
-      aiAssisted: true, reviewStatus: "reviewed" as const, reviewedBy: r.reviewer_name, reviewerCredential: r.reviewer_credential,
-      publishedAt: ymd(r.published_at), updatedAt: ymd(r.reviewed_at ?? r.updated_at), publishedIso: new Date(r.published_at).toISOString(),
+      aiAssisted: true, reviewStatus: r.reviewer_credential ? ("reviewed" as const) : ("unreviewed" as const),
+      reviewedBy: r.reviewer_credential ? r.reviewer_name : undefined, reviewerCredential: r.reviewer_credential ?? undefined,
+      publishedAt: ymd(r.published_at), updatedAt: ymd(r.reviewer_credential ? r.reviewed_at : r.updated_at), publishedIso: new Date(r.published_at).toISOString(),
       image: r.image ?? undefined, seo: r.seo ?? undefined,
     }));
   } catch {

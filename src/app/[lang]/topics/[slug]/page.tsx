@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/topics/[sl
   const topic = getTopic((await params).slug);
   if (!topic) return {};
   // Only index topics that have at least one reviewed, non-placeholder article.
-  const hasContent = articlesForTopic(locale, topic.slug).some((a) => a.reviewStatus === "reviewed" && !a.placeholder);
+  const hasContent = articlesForTopic(locale, topic.slug).some((a) => a.reviewStatus !== "draft" && !a.placeholder);
   return {
     title: topic.name[locale],
     description: topic.description[locale],

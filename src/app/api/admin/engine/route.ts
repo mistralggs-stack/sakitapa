@@ -6,6 +6,7 @@ import { getSettings, setSetting, type SettingKey, type Settings } from "@/engin
 import { planToday } from "@/engine/worker";
 import { workAndChain } from "@/lib/engine-http/cron";
 import { after } from "next/server";
+import { publishWithoutMedicalReview } from "@/engine/articles";
 
 /**
  * API operasional untuk founder (Basic Auth admin yang sama). Semua aksi tercatat di audit log.
@@ -18,6 +19,8 @@ import { after } from "next/server";
  *   GET ?audit=<n>                   -> n baris audit log terakhir
  *   POST {action:"research", slug}   -> riset ulang satu topik
  *   POST {action:"tick"}             -> jalankan worker (latar)
+ *   POST {action:"publish_unreviewed", ids?} -> founder menerbitkan draf lolos cek fakta TANPA review dokter (berlabel)
+ *   POST {action:"revise"}           -> tulis ulang draf needs_changes (bukan risiko tinggi)
  */
 export const maxDuration = 300;
 
@@ -50,6 +53,23 @@ export async function POST(req: Request) {
     case "settings":
       for (const [k, v] of Object.entries(body.values ?? {})) await setSetting(k as SettingKey, v as never, actor);
       break;
+    case "publish_unreviewed": {
+      // Keputusan founder (bukan dokter). Pagar: hanya yang lolos cek fakta dan bukan risiko tinggi.
+      const ids = Array.isArray((body as { ids?: unknown }).ids) ? ((body as { ids: string[] }).ids) : undefined;
+      const r = await publishWithoutMedicalReview({ actor, ids });
+      return Response.json({ published: r.published, ...(await status()) });
+    }
+    case "revise": {
+      // Tulis ulang draf yang ditandai cek fakta (kecuali risiko tinggi), memakai catatan masalahnya.
+      const rows = await query<{ topic_id: string; issues: string[] | null }>(
+        `select topic_id, factcheck->'issues' as issues from articles
+         where status='needs_changes' and topic_id is not null and coalesce(risk_level,'medium') <> 'high'`);
+      for (const r of rows) {
+        const issues = Array.isArray(r.issues) ? r.issues.slice(0, 15) : [];
+        await enqueue("content.write", { topicId: r.topic_id, rev: 3, issues }, { dedupeKey: `content.write:${r.topic_id}:r3`, priority: 70, actor });
+      }
+      break;
+    }
     case "plan":
       await planToday(actor);
       break;

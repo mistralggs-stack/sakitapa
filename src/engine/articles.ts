@@ -104,6 +104,32 @@ export async function publishApproved(actor = "publishing-agent") {
   return { published: rows };
 }
 
+/**
+ * Keputusan founder: terbitkan TANPA review dokter. Pagar yang tetap berlaku:
+ * hanya artikel di antrean review (lolos cek fakta otomatis: semua klaim didukung sumber, tanpa tanda bahaya berat),
+ * dan bukan risiko tinggi. Halaman publik memberi label "Belum ditinjau dokter". Bisa ditarik lagi (unpublish).
+ */
+export async function publishWithoutMedicalReview(args: { actor: string; ids?: string[] }) {
+  const rows = await query<{ id: string; slug: string; risk_level: string | null }>(
+    `update articles set status='published', published_at=coalesce(published_at, now()), updated_at=now(),
+       reviewer_name=null, reviewer_credential=null, reviewed_at=null
+     where status='in_review' and coalesce((factcheck->>'passed')::boolean, false) and coalesce(risk_level,'medium') <> 'high'
+       and ($1::uuid[] is null or id = any($1::uuid[]))
+     returning id, slug, risk_level`,
+    [args.ids?.length ? args.ids : null],
+  );
+  for (const r of rows) await audit(args.actor, "article.published_unreviewed", "article", r.id, { slug: r.slug, risk: r.risk_level });
+  if (rows.length) {
+    try {
+      const { revalidateTag } = await import("next/cache");
+      revalidateTag("articles", "max");
+    } catch {
+      /* noop */
+    }
+  }
+  return { published: rows };
+}
+
 export async function unpublishArticle(id: string, actor: string, note: string) {
   const rows = await query(`update articles set status='unpublished', updated_at=now(), review_note=$2 where id=$1 and status='published' returning id`, [id, note]);
   if (rows.length) {

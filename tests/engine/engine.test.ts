@@ -16,7 +16,7 @@ import { claim, complete, enqueue, approveTask } from "@/engine/queue";
 import { runWorker, planToday } from "@/engine/worker";
 import { setSetting, getSettings } from "@/engine/settings";
 import { setMockLlm } from "@/engine/llm";
-import { reviewArticle, publishApproved, getArticle } from "@/engine/articles";
+import { reviewArticle, publishApproved, getArticle, publishWithoutMedicalReview } from "@/engine/articles";
 import { collectReportData, formatReport } from "@/engine/agents/report";
 
 /* ---------- jaringan tiruan: MedlinePlus + PubMed, sisanya gagal ---------- */
@@ -252,6 +252,25 @@ describe("pipeline konten", () => {
     const logs = await query<{ action: string }>(`select action from audit_log where entity_id=$1 order by id`, [a.id]);
     assert.ok(logs.some((l) => l.action === "article.review.approve"));
     assert.ok(logs.some((l) => l.action === "article.published"));
+  });
+
+  test("terbit tanpa dokter (keputusan founder): hanya yang lolos cek fakta dan bukan risiko tinggi", async () => {
+    await setSetting("ai.enabled", true, "test");
+    const topicId = await seedTopicThroughOutline();
+    await runWorker({ deadlineMs: 20_000 });
+    const [a] = await query<{ id: string }>(`select id from articles where topic_id=$1`, [topicId]);
+    // Artikel lain yang gagal cek fakta dan yang berisiko tinggi tidak ikut terbit.
+    await query(`insert into articles (slug, locale, title, summary, body, sources, status, risk_level, factcheck) values
+      ('gagal','id','Gagal cek fakta','x','{}'::jsonb,'[]'::jsonb,'needs_changes','low','{"passed":false}'::jsonb),
+      ('tinggi','id','Risiko tinggi','x','{}'::jsonb,'[]'::jsonb,'in_review','high','{"passed":true}'::jsonb)`);
+    const r = await publishWithoutMedicalReview({ actor: "founder-api" });
+    assert.deepEqual(r.published.map((x) => x.id), [a.id]);
+    const after = await getArticle(a.id);
+    assert.equal(after!.status, "published");
+    const [g] = await query<{ c: string }>(`select count(*)::text as c from articles where slug in ('gagal','tinggi') and status='published'`);
+    assert.equal(g.c, "0");
+    const logs = await query<{ action: string }>(`select action from audit_log where entity_id=$1`, [a.id]);
+    assert.ok(logs.some((l) => l.action === "article.published_unreviewed"));
   });
 
   test("rencana harian CEO hanya sekali per tanggal (dedupe) dan mendelegasikan", async () => {
