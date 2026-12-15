@@ -11,6 +11,11 @@ export const DEFAULT_SETTINGS = {
   "ai.enabled": false,
   "ai.model": "openai/gpt-5.4-mini",
   "ai.checkerModel": "openai/gpt-5.4-mini",
+  /**
+   * Keputusan founder: terbitkan otomatis draf yang lolos cek fakta dan bukan risiko tinggi, tanpa review dokter.
+   * Default mati; founder bisa mematikannya lagi di /admin/settings.
+   */
+  "publish.autoUnreviewed": false,
   /** Biaya hosting per bulan yang DIISI founder (bukan diukur). */
   "hosting.monthlyUsd": 0,
   /** Kurs yang DIISI founder untuk menggabungkan biaya USD dengan pendapatan IDR. */

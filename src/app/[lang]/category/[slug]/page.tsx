@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArticleCard } from "@/components/ArticleCard";
 import { Icon } from "@/components/Icon";
+import { siteArticlesForCategory } from "@/lib/siteArticles";
 import type { Locale } from "@/i18n/config";
 import { resolveLocale } from "@/i18n/params";
 import { getUI, type UI } from "@/i18n/ui";
@@ -18,8 +20,10 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/category/[slug]">): Promise<Metadata> {
   const locale: Locale = await resolveLocale(params);
   const { slug } = await params;
-  // Category pages are placeholders for now: keep them out of the index but let crawlers follow links.
-  return isCategory(slug) ? { title: label(getUI(locale), slug), robots: { index: false, follow: true } } : {};
+  if (!isCategory(slug)) return {};
+  // Kategori tanpa artikel tetap noindex; begitu ada artikel, halaman boleh diindeks.
+  const has = slug !== "berita" && (await siteArticlesForCategory(locale, slug)).length > 0;
+  return { title: label(getUI(locale), slug), ...(has ? {} : { robots: { index: false, follow: true } }) };
 }
 
 export default async function CategoryPage({ params }: PageProps<"/[lang]/category/[slug]">) {
@@ -27,6 +31,17 @@ export default async function CategoryPage({ params }: PageProps<"/[lang]/catego
   const { slug } = await params;
   if (!isCategory(slug)) notFound();
   const ui = getUI(locale);
+  const list = slug === "berita" ? [] : await siteArticlesForCategory(locale, slug);
+  if (list.length) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+        <h1 className="text-3xl font-bold">{label(ui, slug)}</h1>
+        <div className="grid gap-4 md:grid-cols-2">
+          {list.map((a) => <ArticleCard key={a.slug} article={a} />)}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 text-center">
       <h1 className="text-3xl font-bold">{label(ui, slug)}</h1>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
 import { Disclaimer } from "@/components/Disclaimer";
-import { articlesForTopic } from "@/content/articles";
+import { siteArticlesForTopic } from "@/lib/siteArticles";
 import { getTopic, topics } from "@/content/topics";
 import { getDictionary } from "@/i18n/dictionaries";
 import { resolveLocale } from "@/i18n/params";
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/topics/[sl
   const topic = getTopic((await params).slug);
   if (!topic) return {};
   // Only index topics that have at least one reviewed, non-placeholder article.
-  const hasContent = articlesForTopic(locale, topic.slug).some((a) => a.reviewStatus !== "draft" && !a.placeholder);
+  const hasContent = (await siteArticlesForTopic(locale, topic.slug)).length > 0;
   return {
     title: topic.name[locale],
     description: topic.description[locale],
@@ -30,7 +30,7 @@ export default async function TopicPage({ params }: PageProps<"/[lang]/topics/[s
   const d = getDictionary(locale);
   const topic = getTopic((await params).slug);
   if (!topic) notFound();
-  const list = articlesForTopic(locale, topic.slug);
+  const list = await siteArticlesForTopic(locale, topic.slug);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
